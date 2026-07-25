@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#33395B">
+<title>주간 계획표 만들기</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root{
+  --paper:#F4F7FB; --ink:#2B3A55; --line:#DCE3EF;
+  --hl:#FFE066; --sky:#7EC8E3; --pink:#FFB3C6; --mint:#9DE3C0;
+  --chip:#FFFFFF; --radius:14px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0; padding:0;}
+body{
+  font-family:'Noto Sans KR',sans-serif; background:var(--paper); color:var(--ink);
+  min-height:100vh;
+}
+.wrap{max-width:480px; margin:0 auto; padding:16px 16px 90px;}
+h1.app-title{
+  font-family:'Gaegu',cursive; font-size:30px; margin:8px 0 2px; text-align:center;
+}
+h1.app-title .hl{
+  background:linear-gradient(transparent 55%, var(--hl) 55%, var(--hl) 92%, transparent 92%);
+  padding:0 4px;
+}
+.sub{ text-align:center; font-size:13px; color:#6B7A99; margin:0 0 14px;}
+
+/* progress */
+.steps{display:flex; justify-content:center; gap:6px; margin-bottom:18px;}
+.steps .dot{
+  width:34px; text-align:center; font-size:10px; color:#9AA7C0;
+}
+.steps .dot i{
+  display:block; width:10px; height:10px; border-radius:50%;
+  background:#D3DCEB; margin:0 auto 3px; font-style:normal;
+}
+.steps .dot.on{color:var(--ink); font-weight:700;}
+.steps .dot.on i{background:var(--ink);}
+
+/* cards & inputs */
+.card{background:#fff; border:1.5px solid var(--line); border-radius:var(--radius); padding:16px; margin-bottom:14px;}
+.card h2{font-family:'Gaegu',cursive; font-size:22px; margin:0 0 10px;}
+label.fld{display:block; font-size:13px; font-weight:700; margin:12px 0 6px;}
+input[type=text],input[type=date]{
+  width:100%; padding:12px; font-size:16px; border:1.5px solid var(--line);
+  border-radius:10px; background:#FBFCFE; color:var(--ink); font-family:inherit;
+}
+input:focus{outline:2px solid var(--sky);}
+
+/* chips */
+.chips{display:flex; flex-wrap:wrap; gap:8px;}
+.chip{
+  border:1.5px solid var(--line); background:var(--chip); color:var(--ink);
+  padding:9px 14px; border-radius:999px; font-size:14px; font-family:inherit; cursor:pointer;
+}
+.chip.sel{background:var(--ink); color:#fff; border-color:var(--ink);}
+.chip.warn{border-style:dashed; color:#6B7A99;}
+.chip:active{transform:scale(.96);}
+.subchips{margin-top:10px; padding:10px; background:#F4F7FB; border-radius:10px;}
+.subchips p{margin:0 0 8px; font-size:12px; color:#6B7A99;}
+
+/* day tabs */
+.tabs{display:flex; gap:6px; margin-bottom:12px;}
+.tabs button{
+  flex:1; padding:9px 0; border-radius:10px; border:1.5px solid var(--line);
+  background:#fff; font-size:14px; font-weight:700; color:#6B7A99; font-family:inherit; cursor:pointer;
+}
+.tabs button.on{background:var(--hl); border-color:var(--ink); color:var(--ink);}
+.tabs button.done::after{content:" ✓"; font-size:11px;}
+
+/* timetable editor */
+.tt-grid{display:flex; flex-direction:column; gap:6px; margin-bottom:12px;}
+.tt-cell{
+  display:flex; align-items:center; gap:10px; border:1.5px solid var(--line);
+  border-radius:10px; padding:10px 12px; background:#fff; cursor:pointer; font-size:15px;
+}
+.tt-cell .no{font-weight:700; color:#9AA7C0; width:34px; font-size:13px;}
+.tt-cell.cur{border-color:var(--ink); box-shadow:0 0 0 2px var(--hl);}
+.tt-cell.filled .val{font-weight:700;}
+.tt-cell .val:empty::before{content:"탭해서 선택"; color:#C3CDDF; font-weight:400;}
+.cnt-row{display:flex; align-items:center; gap:10px; margin-bottom:10px; font-size:13px;}
+.cnt-row button{
+  width:34px; height:34px; border-radius:10px; border:1.5px solid var(--line);
+  background:#fff; font-size:18px; cursor:pointer; color:var(--ink);
+}
+
+/* task lists */
+.picked{min-height:44px; display:flex; flex-wrap:wrap; gap:8px; padding:10px;
+  background:#F4F7FB; border-radius:10px; margin-bottom:10px;}
+.picked .pk{
+  background:#fff; border:1.5px solid var(--ink); border-radius:999px;
+  padding:7px 12px; font-size:14px; font-weight:500;
+}
+.picked .pk b{margin-left:6px; cursor:pointer; color:#C0392B; font-weight:700;}
+.picked .empty-msg{color:#9AA7C0; font-size:13px; align-self:center;}
+.limit{font-size:12px; color:#6B7A99; margin:0 0 8px;}
+
+/* nav buttons */
+.navbar{
+  position:fixed; bottom:0; left:0; right:0; background:#fff;
+  border-top:1.5px solid var(--line); padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+}
+.navbar .inner{max-width:480px; margin:0 auto; display:flex; gap:10px;}
+.btn{
+  flex:1; padding:14px 0; border-radius:12px; font-size:16px; font-weight:700;
+  border:none; cursor:pointer; font-family:inherit;
+}
+.btn.pri{background:var(--ink); color:#fff;}
+.btn.sec{background:#EDF1F8; color:var(--ink); flex:0 0 30%;}
+.btn:disabled{opacity:.4;}
+.btn.mini{padding:10px 14px; font-size:14px; flex:none;}
+
+/* saved list */
+.saved-item{display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px dashed var(--line); font-size:14px;}
+.saved-item span{flex:1;}
+.saved-item button{border:none; background:#EDF1F8; border-radius:8px; padding:8px 12px; font-family:inherit; cursor:pointer; font-weight:700; color:var(--ink);}
+.saved-item button.del{color:#C0392B;}
+
+/* result preview */
+#preview{
+  border-radius:16px; overflow:hidden; border:1.5px solid var(--line);
+  position:relative; background:#fff;
+}
+#capzone{position:relative; padding:22px 18px; min-height:200px;}
+#capzone .bgimg{position:absolute; inset:0; background-size:cover; background-position:center;}
+#capzone .veil{position:absolute; inset:0;}
+#capzone .content{position:relative;}
+.cap-title{
+  font-family:'Gaegu',cursive; font-size:26px; text-align:center; margin:0 0 4px; line-height:1.25;
+}
+.cap-title .hlz{padding:0 5px;}
+.cap-date{text-align:center; font-size:12px; opacity:.75; margin:0 0 14px;}
+.cap-sec{font-family:'Gaegu',cursive; font-size:18px; margin:16px 0 6px;}
+table.cap-tt{width:100%; border-collapse:separate; border-spacing:3px; table-layout:fixed;}
+table.cap-tt th{font-size:11px; padding:5px 0; opacity:.8;}
+table.cap-tt td{
+  font-size:11px; text-align:center; padding:7px 2px; border-radius:7px;
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:500;
+}
+table.cap-tt td.blank{background:transparent !important;}
+table.cap-tt td.pno{font-weight:700; opacity:.6; background:transparent !important; width:26px; font-size:10px;}
+.cap-tasks{list-style:none; margin:0; padding:0;}
+.cap-tasks li{display:flex; gap:8px; font-size:13px; padding:4px 0; align-items:baseline;}
+.cap-tasks .d{font-weight:700; width:26px; flex:none;}
+.theme-row{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;}
+.sw{width:40px; height:40px; border-radius:12px; border:2px solid var(--line); cursor:pointer;}
+.sw.on{border-color:var(--ink); box-shadow:0 0 0 2px var(--hl);}
+.opt-row{display:flex; align-items:center; gap:10px; margin:10px 0; font-size:13px;}
+.opt-row input[type=range]{flex:1;}
+.opt-row input[type=color]{width:42px; height:34px; border:1.5px solid var(--line); border-radius:8px; background:#fff; padding:2px;}
+.hidden{display:none !important;}
+.hint{font-size:12px; color:#6B7A99; margin-top:8px; line-height:1.5;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="app-title">✏️ <span class="hl">나의 주간 계획표</span></h1>
+  <p class="sub">시간표 + 할 일을 한 장 이미지로!</p>
+
+  <div class="steps" id="stepDots"></div>
+
+  <!-- STEP 0 : 기본 정보 -->
+  <section id="step0">
+    <div class="card">
+      <h2>기본 정보</h2>
+      <label class="fld">이름</label>
+      <input type="text" id="inName" maxlength="10" placeholder="예: 지수">
+      <label class="fld">주간 시작 날짜 (월요일)</label>
+      <input type="date" id="inDate">
+      <label class="fld">학교</label>
+      <div class="chips" id="levelChips"></div>
+      <label class="fld">학년</label>
+      <div class="chips" id="gradeChips"></div>
+    </div>
+    <div class="card" id="savedCard">
+      <h2>저장된 계획표 불러오기</h2>
+      <div id="savedList"><p class="hint">저장된 계획표가 없습니다. 완성하면 자동으로 저장돼요.</p></div>
+    </div>
+  </section>
+
+  <!-- STEP 1 : 시간표 -->
+  <section id="step1" class="hidden">
+    <div class="card">
+      <h2>수업 시간표</h2>
+      <div class="tabs" id="ttTabs"></div>
+      <div class="cnt-row">
+        <span id="ttDayLabel"></span> 교시 수:
+        <button id="perMinus">−</button><b id="perCount">6</b><button id="perPlus">＋</button>
+      </div>
+      <div class="tt-grid" id="ttGrid"></div>
+      <p class="limit">과목을 누르면 선택된 교시에 들어가고 다음 교시로 넘어가요.</p>
+      <div class="chips" id="subjChips"></div>
+    </div>
+  </section>
+
+  <!-- STEP 2 : 평일 할 일 -->
+  <section id="step2" class="hidden">
+    <div class="card">
+      <h2>요일별 할 일 · 하고 싶은 일</h2>
+      <div class="tabs" id="wdTabs"></div>
+      <p class="limit">요일마다 최대 3개까지 고를 수 있어요.</p>
+      <div class="picked" id="wdPicked"></div>
+      <div class="chips" id="wdChips"></div>
+      <div class="subchips hidden" id="wdSub"></div>
+    </div>
+  </section>
+
+  <!-- STEP 3 : 주말 -->
+  <section id="step3" class="hidden">
+    <div class="card">
+      <h2>주말 계획</h2>
+      <div class="tabs" id="weTabs"></div>
+      <p class="limit">토·일 각각 최대 3개까지!</p>
+      <div class="picked" id="wePicked"></div>
+      <div class="chips" id="weChips"></div>
+      <div class="subchips hidden" id="weSub"></div>
+    </div>
+  </section>
+
+  <!-- STEP 4 : 결과 -->
+  <section id="step4" class="hidden">
+    <div class="card">
+      <h2>꾸미기</h2>
+      <label class="fld">색 테마</label>
+      <div class="theme-row" id="themeRow"></div>
+      <div class="opt-row">
+        커스텀: 배경 <input type="color" id="cBg" value="#FFF8E1">
+        글씨 <input type="color" id="cFg" value="#4A3F2A">
+      </div>
+      <label class="fld">배경 사진 (선택)</label>
+      <div class="chips">
+        <button class="chip" id="photoBtn">📷 사진 선택</button>
+        <button class="chip hidden" id="photoDel">사진 지우기</button>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" class="hidden">
+      <div class="opt-row hidden" id="veilRow">
+        사진 흐리기 <input type="range" id="veilRange" min="0" max="95" value="65">
+        <select id="veilColor" style="font-family:inherit; padding:6px; border-radius:8px; border:1.5px solid var(--line);">
+          <option value="light">밝게</option><option value="dark">어둡게</option>
+        </select>
+      </div>
+    </div>
+    <div id="preview">
+      <div id="capzone">
+        <div class="bgimg" id="capBg"></div>
+        <div class="veil" id="capVeil"></div>
+        <div class="content" id="capContent"></div>
+      </div>
+    </div>
+    <div class="chips" style="margin-top:12px;">
+      <button class="btn pri mini" id="saveFull">🖼 전체 이미지 저장</button>
+      <button class="btn sec mini" id="saveTT">시간표만 저장</button>
+    </div>
+    <p class="hint">저장이 안 되면 화면을 캡쳐해도 돼요. 이미지는 갤러리/다운로드 폴더에 저장됩니다.</p>
+  </section>
+</div>
+
+<div class="navbar"><div class="inner">
+  <button class="btn sec" id="btnPrev">이전</button>
+  <button class="btn pri" id="btnNext">다음</button>
+</div></div>
+
+<div id="offstage" style="position:fixed; left:-9999px; top:0; width:420px;"></div>
+
+<script>
+/* ---------- 데이터 ---------- */
+const DAYS=['월','화','수','목','금'];
+const WEND=['토','일'];
+const LEVELS=['초등학교','중학교','고등학교'];
+
+function subjects(level, grade){
+  if(level==='초등학교'){
+    if(grade<=2) return ['국어','수학','통합','바른생활','슬기로운생활','즐거운생활','창체','안전'];
+    return ['국어','수학','사회','과학','영어','체육','음악','미술','도덕','실과','창체'];
+  }
+  if(level==='중학교')
+    return ['국어','수학','영어','사회','역사','과학','도덕','기술가정','정보','체육','음악','미술','한문','진로','동아리','창체'];
+  if(grade===1)
+    return ['국어','수학','영어','통합사회','한국사','통합과학','과학탐구실험','체육','음악','미술','기술가정','정보','진로','동아리','창체'];
+  return ['국어','문학','독서','언어와매체','화법과작문','수학','수학Ⅰ','수학Ⅱ','미적분','확률과통계','영어','영어Ⅰ','영어Ⅱ','한국사','사회문화','생활과윤리','한국지리','정치와법','경제','물리학','화학','생명과학','지구과학','체육','음악','미술','제2외국어','한문','진로','동아리','창체'];
+}
+
+const ACADEMY=['영어학원','수학학원','음악학원','체육학원','미술학원'];
+const WD_MAIN=['학원 가기 ▾','시험 공부','숙제하기','운동하기','게임하기','친구 만나기','부모님과의 시간','독서','악기 연습','산책','반려동물 돌보기','영상 보기','✍️ 직접입력','없음'];
+const WE_MAIN=['학원 가기 ▾','학습 보충','스스로 학습','친구 만나기','친척 방문','맛있는 음식 ▾','놀러가기 ▾','게임하기','운동하기','영화 보기','늦잠 자기','✍️ 직접입력','없음'];
+const FOODS=['고기','치킨','피자','마라탕','쌀국수','아이스크림','뷔페','✍️ 직접입력'];
+const OUTS=['자연','산','바다','놀이동산','백화점','캠핑'];
+const THEMES=[
+  {n:'옐로',bg:'#FFF8E1',fg:'#4A3F2A'},
+  {n:'민트',bg:'#E6F7F1',fg:'#1F4D3F'},
+  {n:'라벤더',bg:'#F0EBFA',fg:'#3D2E5C'},
+  {n:'핑크',bg:'#FDECF2',fg:'#5C2E42'},
+  {n:'스카이',bg:'#E8F4FD',fg:'#1F3A5C'},
+  {n:'다크',bg:'#2B3A55',fg:'#FFFFFF'},
+];
+
+/* ---------- 상태 ---------- */
+const defCount={'초등학교':5,'중학교':6,'고등학교':7};
+let S={
+  name:'', date:'', level:'초등학교', grade:1,
+  counts:{}, tt:{},           // tt: {월:[...과목]}
+  tasks:{}, wend:{},          // tasks:{월:[..]}, wend:{토:[..]}
+  theme:0, cBg:'#FFF8E1', cFg:'#4A3F2A',
+};
+DAYS.forEach(d=>{S.tt[d]=[]; S.tasks[d]=[]; S.counts[d]=5;});
+WEND.forEach(d=>S.wend[d]=[]);
+let photo=null, step=0, ttDay='월', ttCur=0, wdDay='월', weDay='토';
+
+/* ---------- 유틸 ---------- */
+const $=id=>document.getElementById(id);
+function el(tag,cls,txt){const e=document.createElement(tag); if(cls)e.className=cls; if(txt!=null)e.textContent=txt; return e;}
+function pastel(name){
+  let h=0; for(const c of name) h=(h*31+c.charCodeAt(0))%360;
+  return `hsl(${h},65%,86%)`;
+}
+function weekLabel(){
+  if(!S.date) return '';
+  const d=new Date(S.date+'T00:00:00');
+  return `${d.getMonth()+1}월 ${Math.ceil(d.getDate()/7)}째주`;
+}
+function esc(s){return s.replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));}
+
+/* ---------- 진행 표시 ---------- */
+const STEP_NAMES=['정보','시간표','평일','주말','완성'];
+function renderDots(){
+  const box=$('stepDots'); box.innerHTML='';
+  STEP_NAMES.forEach((n,i)=>{
+    const d=el('div','dot'+(i===step?' on':''));
+    d.append(el('i'),document.createTextNode(n));
+    box.append(d);
+  });
+}
+
+/* ---------- STEP 0 ---------- */
+function renderStep0(){
+  $('inName').value=S.name;
+  if(!S.date){
+    const t=new Date(); const mon=new Date(t); mon.setDate(t.getDate()-((t.getDay()+6)%7));
+    S.date=mon.toISOString().slice(0,10);
+  }
+  $('inDate').value=S.date;
+  const lc=$('levelChips'); lc.innerHTML='';
+  LEVELS.forEach(l=>{
+    const b=el('button','chip'+(S.level===l?' sel':''),l);
+    b.onclick=()=>{S.level=l; S.grade=1; DAYS.forEach(d=>S.counts[d]=defCount[l]); renderStep0();};
+    lc.append(b);
+  });
+  const gmax=S.level==='초등학교'?6:3;
+  const gc=$('gradeChips'); gc.innerHTML='';
+  for(let g=1;g<=gmax;g++){
+    const b=el('button','chip'+(S.grade===g?' sel':''),g+'학년');
+    b.onclick=()=>{S.grade=g; renderStep0();};
+    gc.append(b);
+  }
+  renderSaved();
+}
+$('inName').oninput=e=>S.name=e.target.value.trim();
+$('inDate').onchange=e=>S.date=e.target.value;
+
+/* ---------- 저장/불러오기 ---------- */
+function allSaves(){try{return JSON.parse(localStorage.getItem('plans')||'[]');}catch(e){return [];}}
+function persist(){
+  const list=allSaves();
+  const item={id:S.name+'|'+S.date, savedAt:Date.now(), data:JSON.parse(JSON.stringify(S))};
+  const i=list.findIndex(x=>x.id===item.id);
+  if(i>=0) list[i]=item; else list.unshift(item);
+  try{localStorage.setItem('plans',JSON.stringify(list.slice(0,20)));}catch(e){}
+}
+function renderSaved(){
+  const list=allSaves(); const box=$('savedList'); box.innerHTML='';
+  if(!list.length){box.innerHTML='<p class="hint">저장된 계획표가 없습니다. 완성하면 자동으로 저장돼요.</p>'; return;}
+  list.forEach(it=>{
+    const row=el('div','saved-item');
+    const d=new Date(it.data.date+'T00:00:00');
+    row.append(el('span','', `${it.data.name||'이름없음'} · ${d.getMonth()+1}/${d.getDate()}주 (${it.data.level} ${it.data.grade}학년)`));
+    const load=el('button','','불러오기');
+    load.onclick=()=>{S=JSON.parse(JSON.stringify(it.data)); alert('불러왔어요! 내용을 확인하며 진행하세요.'); go(0);};
+    const del=el('button','del','삭제');
+    del.onclick=()=>{if(confirm('삭제할까요?')){localStorage.setItem('plans',JSON.stringify(allSaves().filter(x=>x.id!==it.id))); renderSaved();}};
+    row.append(load,del); box.append(row);
+  });
+}
+
+/* ---------- STEP 1 : 시간표 ---------- */
+function renderTT(){
+  const tabs=$('ttTabs'); tabs.innerHTML='';
+  DAYS.forEach(d=>{
+    const filled=S.tt[d].filter(Boolean).length>=S.counts[d];
+    const b=el('button',(d===ttDay?'on ':'')+(filled?'done':''),d);
+    b.onclick=()=>{ttDay=d; ttCur=nextEmpty(d); renderTT();};
+    tabs.append(b);
+  });
+  $('ttDayLabel').textContent=ttDay+'요일';
+  $('perCount').textContent=S.counts[ttDay];
+  const g=$('ttGrid'); g.innerHTML='';
+  for(let i=0;i<S.counts[ttDay];i++){
+    const c=el('div','tt-cell'+(i===ttCur?' cur':'')+(S.tt[ttDay][i]?' filled':''));
+    c.append(el('span','no',(i+1)+'교시'));
+    const v=el('span','val',S.tt[ttDay][i]||''); c.append(v);
+    c.onclick=()=>{ttCur=i; renderTT();};
+    g.append(c);
+  }
+  const sc=$('subjChips'); sc.innerHTML='';
+  subjects(S.level,S.grade).forEach(s=>{
+    const b=el('button','chip',s);
+    b.onclick=()=>fillCell(s);
+    sc.append(b);
+  });
+  const custom=el('button','chip warn','✍️ 직접입력');
+  custom.onclick=()=>{const v=prompt('과목 이름을 입력하세요'); if(v&&v.trim()) fillCell(v.trim().slice(0,8));};
+  const clear=el('button','chip warn','지우기');
+  clear.onclick=()=>{S.tt[ttDay][ttCur]=''; renderTT();};
+  sc.append(custom,clear);
+}
+function nextEmpty(d){
+  for(let i=0;i<S.counts[d];i++) if(!S.tt[d][i]) return i;
+  return 0;
+}
+function fillCell(s){
+  S.tt[ttDay][ttCur]=s;
+  if(ttCur<S.counts[ttDay]-1){ttCur++;}
+  else{
+    const ni=DAYS.indexOf(ttDay);
+    if(ni<4){ttDay=DAYS[ni+1]; ttCur=nextEmpty(ttDay);}
+  }
+  renderTT();
+}
+$('perMinus').onclick=()=>{if(S.counts[ttDay]>3){S.counts[ttDay]--; S.tt[ttDay]=S.tt[ttDay].slice(0,S.counts[ttDay]); if(ttCur>=S.counts[ttDay])ttCur=S.counts[ttDay]-1; renderTT();}};
+$('perPlus').onclick=()=>{if(S.counts[ttDay]<9){S.counts[ttDay]++; renderTT();}};
+
+/* ---------- 할 일 공통 ---------- */
+function taskPicker(cfg){
+  // cfg: {days, store, tabsEl, pickedEl, chipsEl, subEl, main, curGet, curSet}
+  const cur=cfg.curGet();
+  const tabs=$(cfg.tabsEl); tabs.innerHTML='';
+  cfg.days.forEach(d=>{
+    const has=cfg.store[d].length>0;
+    const b=el('button',(d===cur?'on ':'')+(has?'done':''),d);
+    b.onclick=()=>{cfg.curSet(d); $(cfg.subEl).classList.add('hidden'); taskPicker(cfg);};
+    tabs.append(b);
+  });
+  const pk=$(cfg.pickedEl); pk.innerHTML='';
+  const list=cfg.store[cur];
+  if(!list.length) pk.append(el('span','empty-msg','아직 선택한 게 없어요 (없으면 "없음"을 눌러요)'));
+  list.forEach((t,i)=>{
+    const c=el('span','pk',t);
+    const x=el('b','','×');
+    x.onclick=()=>{list.splice(i,1); taskPicker(cfg);};
+    c.append(x); pk.append(c);
+  });
+  const ch=$(cfg.chipsEl); ch.innerHTML='';
+  cfg.main.forEach(m=>{
+    const b=el('button','chip'+(m.includes('직접입력')||m==='없음'?' warn':''),m);
+    b.onclick=()=>handleTask(cfg,m);
+    ch.append(b);
+  });
+}
+function addTask(cfg,label){
+  const cur=cfg.curGet(); const list=cfg.store[cur];
+  if(list.includes(label)) return;
+  if(list.length>=3){alert('최대 3개까지만 선택할 수 있어요!'); return;}
+  list.push(label);
+  $(cfg.subEl).classList.add('hidden');
+  taskPicker(cfg);
+}
+function subMenu(cfg,title,items,fmt){
+  const sub=$(cfg.subEl); sub.classList.remove('hidden'); sub.innerHTML='';
+  sub.append(el('p','',title));
+  const row=el('div','chips');
+  items.forEach(s=>{
+    const b=el('button','chip'+(s.includes('직접입력')?' warn':''),s);
+    b.onclick=()=>{
+      if(s.includes('직접입력')){const v=prompt('직접 입력하세요'); if(v&&v.trim()) addTask(cfg,fmt(v.trim().slice(0,10)));}
+      else addTask(cfg,fmt(s));
+    };
+    row.append(b);
+  });
+  sub.append(row);
+}
+function handleTask(cfg,m){
+  if(m==='없음'){cfg.store[cfg.curGet()]=[]; $(cfg.subEl).classList.add('hidden'); taskPicker(cfg); return;}
+  if(m.includes('직접입력')){const v=prompt('할 일을 입력하세요'); if(v&&v.trim()) addTask(cfg,v.trim().slice(0,12)); return;}
+  if(m.startsWith('학원 가기')){subMenu(cfg,'어떤 학원인가요?',ACADEMY,s=>s+' 가기'); return;}
+  if(m.startsWith('맛있는 음식')){subMenu(cfg,'뭐 먹을까요?',FOODS,s=>s+' 먹기'); return;}
+  if(m.startsWith('놀러가기')){subMenu(cfg,'어디로 갈까요?',OUTS,s=>s+' 놀러가기'); return;}
+  addTask(cfg,m);
+}
+const wdCfg={days:DAYS, store:S.tasks, tabsEl:'wdTabs', pickedEl:'wdPicked', chipsEl:'wdChips', subEl:'wdSub',
+  main:WD_MAIN, curGet:()=>wdDay, curSet:d=>wdDay=d};
+const weCfg={days:WEND, store:S.wend, tabsEl:'weTabs', pickedEl:'wePicked', chipsEl:'weChips', subEl:'weSub',
+  main:WE_MAIN, curGet:()=>weDay, curSet:d=>weDay=d};
+
+/* ---------- STEP 4 : 결과 ---------- */
+function renderThemes(){
+  const row=$('themeRow'); row.innerHTML='';
+  THEMES.forEach((t,i)=>{
+    const b=el('button','sw'+(S.theme===i?' on':''));
+    b.style.background=t.bg; b.title=t.n;
+    b.onclick=()=>{S.theme=i; S.cBg=t.bg; S.cFg=t.fg; $('cBg').value=t.bg; $('cFg').value=/^#([0-9A-F]{6})$/i.test(t.fg)?t.fg:'#333333'; renderResult();};
+    row.append(b);
+  });
+}
+$('cBg').oninput=e=>{S.cBg=e.target.value; S.theme=-1; renderResult();};
+$('cFg').oninput=e=>{S.cFg=e.target.value; S.theme=-1; renderResult();};
+$('photoBtn').onclick=()=>$('photoInput').click();
+$('photoInput').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{photo=r.result; $('photoDel').classList.remove('hidden'); $('veilRow').classList.remove('hidden'); renderResult();};
+  r.readAsDataURL(f);
+};
+$('photoDel').onclick=()=>{photo=null; $('photoInput').value=''; $('photoDel').classList.add('hidden'); $('veilRow').classList.add('hidden'); renderResult();};
+$('veilRange').oninput=renderResult;
+$('veilColor').onchange=renderResult;
+
+function planHTML(mode){ // mode: 'full' | 'tt'
+  const name=esc(S.name||'나');
+  const maxP=Math.max(...DAYS.map(d=>S.counts[d]));
+  let h=`<h2 class="cap-title"><span class="hlz" style="background:linear-gradient(transparent 55%, ${photo?'rgba(255,224,102,.9)':'#FFE06699'} 55%, ${photo?'rgba(255,224,102,.9)':'#FFE06699'} 92%, transparent 92%)">${name}의 ${weekLabel()} 계획</span></h2>`;
+  if(S.date){const d=new Date(S.date+'T00:00:00'); const e=new Date(d); e.setDate(d.getDate()+6);
+    h+=`<p class="cap-date">${d.getMonth()+1}.${d.getDate()}(월) ~ ${e.getMonth()+1}.${e.getDate()}(일) · ${S.level} ${S.grade}학년</p>`;}
+  h+=`<div class="cap-sec">📚 시간표</div><table class="cap-tt"><tr><th></th>${DAYS.map(d=>`<th>${d}</th>`).join('')}</tr>`;
+  for(let p=0;p<maxP;p++){
+    h+=`<tr><td class="pno">${p+1}</td>`;
+    DAYS.forEach(d=>{
+      const s=p<S.counts[d]?(S.tt[d][p]||''):null;
+      if(s===null||s==='') h+=`<td class="blank"></td>`;
+      else h+=`<td style="background:${pastel(s)}; color:#33395B;">${esc(s)}</td>`;
+    });
+    h+='</tr>';
+  }
+  h+='</table>';
+  if(mode==='full'){
+    const anyWd=DAYS.some(d=>S.tasks[d].length);
+    if(anyWd){
+      h+=`<div class="cap-sec">✅ 이번 주 할 일</div><ul class="cap-tasks">`;
+      DAYS.forEach(d=>{if(S.tasks[d].length) h+=`<li><span class="d">${d}</span><span>${S.tasks[d].map(esc).join(' · ')}</span></li>`;});
+      h+='</ul>';
+    }
+    const anyWe=WEND.some(d=>S.wend[d].length);
+    if(anyWe){
+      h+=`<div class="cap-sec">🌈 주말 계획</div><ul class="cap-tasks">`;
+      WEND.forEach(d=>{if(S.wend[d].length) h+=`<li><span class="d">${d}</span><span>${S.wend[d].map(esc).join(' · ')}</span></li>`;});
+      h+='</ul>';
+    }
+  }
+  return h;
+}
+function applyDeco(bgEl,veilEl,contentEl,mode){
+  contentEl.innerHTML=planHTML(mode);
+  contentEl.style.color=S.cFg;
+  bgEl.parentElement.style.background=S.cBg;
+  if(photo){
+    bgEl.style.backgroundImage=`url(${photo})`;
+    const a=(+$('veilRange').value)/100;
+    veilEl.style.background=$('veilColor').value==='dark'?`rgba(20,24,40,${a})`:`rgba(255,255,255,${a})`;
+  }else{bgEl.style.backgroundImage='none'; veilEl.style.background='transparent';}
+}
+function renderResult(){
+  renderThemes();
+  applyDeco($('capBg'),$('capVeil'),$('capContent'),'full');
+}
+
+/* ---------- 이미지 저장 ---------- */
+async function capture(node,fname){
+  try{
+    const canvas=await html2canvas(node,{scale:2,useCORS:true});
+    const a=document.createElement('a');
+    a.href=canvas.toDataURL('image/png');
+    a.download=fname; a.click();
+  }catch(e){alert('이미지 저장에 실패했어요. 화면 캡쳐를 이용해 주세요.');}
+}
+$('saveFull').onclick=()=>{persist(); capture($('capzone'),`${S.name||'나'}_${weekLabel()}_계획.png`);};
+$('saveTT').onclick=async()=>{
+  persist();
+  const off=$('offstage');
+  off.innerHTML=`<div id="offcap" style="position:relative; padding:22px 18px; background:${S.cBg};">
+    <div class="bgimg" id="offBg" style="position:absolute; inset:0; background-size:cover; background-position:center;"></div>
+    <div class="veil" id="offVeil" style="position:absolute; inset:0;"></div>
+    <div class="content" id="offContent" style="position:relative;"></div></div>`;
+  applyDeco($('offBg'),$('offVeil'),$('offContent'),'tt');
+  await capture($('offcap'),`${S.name||'나'}_${weekLabel()}_시간표.png`);
+  off.innerHTML='';
+};
+
+/* ---------- 네비게이션 ---------- */
+function go(n){
+  step=Math.max(0,Math.min(4,n));
+  for(let i=0;i<5;i++) $('step'+i).classList.toggle('hidden',i!==step);
+  renderDots();
+  $('btnPrev').disabled=step===0;
+  $('btnNext').textContent=step===4?'완료 (저장)':'다음';
+  if(step===0) renderStep0();
+  if(step===1){ttCur=nextEmpty(ttDay); renderTT();}
+  if(step===2){wdCfg.store=S.tasks; taskPicker(wdCfg);}
+  if(step===3){weCfg.store=S.wend; taskPicker(weCfg);}
+  if(step===4) renderResult();
+  window.scrollTo(0,0);
+}
+$('btnPrev').onclick=()=>go(step-1);
+$('btnNext').onclick=()=>{
+  if(step===0){
+    if(!S.name){alert('이름을 입력해 주세요!'); return;}
+    if(!S.date){alert('날짜를 선택해 주세요!'); return;}
+  }
+  if(step===4){persist(); alert('저장했어요! 처음 화면에서 불러올 수 있어요.'); go(0); return;}
+  go(step+1);
+};
+
+/* ---------- 시작 ---------- */
+DAYS.forEach(d=>S.counts[d]=defCount[S.level]);
+go(0);
+if('serviceWorker' in navigator && location.protocol==='https:')
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body>
+</html>
