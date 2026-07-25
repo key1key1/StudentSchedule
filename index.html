@@ -257,7 +257,7 @@ table.cap-tt td.pno{font-weight:700; opacity:.6; background:transparent !importa
       <button class="btn pri mini" id="saveFull">🖼 전체 이미지 저장</button>
       <button class="btn sec mini" id="saveTT">시간표만 저장</button>
     </div>
-    <p class="hint">저장이 안 되면 화면을 캡쳐해도 돼요. 이미지는 갤러리/다운로드 폴더에 저장됩니다.</p>
+    <p class="hint">버튼을 누르면 공유 창이 열려요. 거기서 <b>사진에 저장</b>을 고르면 갤러리에, 카톡을 고르면 친구에게 바로 보낼 수 있어요.<br>카카오톡 안에서 열었다면 메뉴(⋮) → <b>다른 브라우저로 열기</b> 후 저장하세요.</p>
   </section>
 </div>
 
@@ -567,14 +567,33 @@ function renderResult(){
   applyDeco($('capBg'),$('capVeil'),$('capContent'),'full');
 }
 
-/* ---------- 이미지 저장 ---------- */
+/* ---------- 이미지 저장 (Web Share API + 다운로드 폴백) ---------- */
 async function capture(node,fname){
+  let canvas;
   try{
-    const canvas=await html2canvas(node,{scale:2,useCORS:true});
+    canvas=await html2canvas(node,{scale:2,useCORS:true});
+  }catch(e){alert('이미지 만들기에 실패했어요. 화면 캡쳐를 이용해 주세요.'); return;}
+  const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+  if(!blob){alert('이미지 만들기에 실패했어요. 화면 캡쳐를 이용해 주세요.'); return;}
+  const file=new File([blob],fname,{type:'image/png'});
+  // 1순위: 공유 시트 (갤러리 저장 / 카톡 전송 등 선택 가능)
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{
+      await navigator.share({files:[file], title:fname});
+      return;
+    }catch(e){
+      if(e.name==='AbortError') return; // 사용자가 공유 시트를 닫음 → 조용히 무시
+      // 그 외 실패 → 아래 다운로드 폴백으로 진행
+    }
+  }
+  // 2순위: Blob URL 다운로드
+  try{
+    const url=URL.createObjectURL(blob);
     const a=document.createElement('a');
-    a.href=canvas.toDataURL('image/png');
-    a.download=fname; a.click();
-  }catch(e){alert('이미지 저장에 실패했어요. 화면 캡쳐를 이용해 주세요.');}
+    a.href=url; a.download=fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+  }catch(e){alert('저장에 실패했어요. 화면 캡쳐를 이용하거나 Chrome 브라우저로 열어 주세요.');}
 }
 $('saveFull').onclick=()=>{persist(); capture($('capzone'),`${S.name||'나'}_${weekLabel()}_계획.png`);};
 $('saveTT').onclick=async()=>{
